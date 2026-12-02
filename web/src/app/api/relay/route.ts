@@ -7,26 +7,26 @@ import {
   isAddress,
   isHex,
   parseSignature,
-  parseUnits,
+  recoverTypedDataAddress,
   type Hex,
 } from "viem";
 import { nonceManager, privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
-import { aevumFork, checkoutAbi, isAnvilAccount, localAnvil, TUSD8_DECIMALS } from "@aevum-kit/aevum";
+import { aevumFork, escrowAbi, isAnvilAccount, localAnvil, receiveWithAuthorizationTypes, tusd8Domain } from "@aevum-kit/aevum";
 import { defaultNetwork, networkByChainId, type Network } from "@/lib/env";
 import { explain } from "@/lib/errors";
-import { priceOf } from "@/lib/order";
 
 /**
- * The relayer behind "Gasless" checkout. The buyer only signs; this route submits
- * Checkout.payWithAuthorization and pays the gas from RELAYER_PRIVATE_KEY.
+ * The relayer behind "Gasless" funding. The client only signs; this route submits
+ * Escrow.fundWithAuthorization and pays the gas from RELAYER_PRIVATE_KEY.
  *
  * Anyone on the internet can call this route, and every transaction it sends costs YOUR gas.
  * The rails, in the order they run:
- *  1. Only YOUR Checkout, only payWithAuthorization. It never forwards arbitrary calls.
- *  2. Only the price your app set for that order (priceOf). Dust payments to burn gas are refused.
- *  3. Not already paid, and not already being submitted.
+ *  1. Only YOUR Escrow, only fundWithAuthorization. It never forwards arbitrary calls.
+ *  2. Only the exact amount of that escrow, only from its client, and only a signature over
+ *     the escrow's own authorizationNonce — recovered from the signature before anything is sent.
+ *  3. Not already funded, and not already being submitted.
  *  4. Simulated first, so a bad or expired signature costs nothing.
- *  5. Rate limits per IP and per payer, and a daily cap on transactions.
+ *  5. Rate limits per IP and per client, and a daily cap on transactions.
  *
  * The limits below live in this process's memory. That's fine for `next start` on one server.
  * On serverless (Vercel, Netlify…) every instance has its own copy and loses it on a cold start:
@@ -119,7 +119,7 @@ function networkFor(chainId: unknown): Network | undefined {
 export async function GET(req: Request) {
   const net = networkFor(new URL(req.url).searchParams.get("chainId"));
   const account = net ? usable(relayer(), net) : undefined;
-  return NextResponse.json({ enabled: Boolean(account && net?.checkout), relayer: account?.address ?? null });
+  return NextResponse.json({ enabled: Boolean(account && net?.escrow), relayer: account?.address ?? null });
 }
 
 export async function POST(req: Request) {
@@ -132,34 +132,34 @@ export async function POST(req: Request) {
     return fail("Invalid JSON.");
   }
 
-  // Only networks the app is configured for, and only their Checkout.
+  // Only networks the app is configured for, and only their Escrow.
   const net = networkFor(body.chainId);
   if (!net) return fail("This network isn't enabled in the app.");
   const account = usable(relayer(), net);
-  const checkoutAddress = net.checkout;
-  if (!account || !checkoutAddress) {
+  const escrowAddress = net.escrow;
+  if (!account || !escrowAddress) {
     // Which settings are missing is useful while you build, and nobody else's business once deployed.
     return fail(
       isDev
-        ? `Gasless mode is off on ${net.label}. Set RELAYER_PRIVATE_KEY (not an anvil key, except on local chains) and NEXT_PUBLIC_CHECKOUT_${net.key.toUpperCase()} in web/.env.local.`
+        ? `Gasless mode is off on ${net.label}. Set RELAYER_PRIVATE_KEY (not an anvil key, except on local chains) and NEXT_PUBLIC_ESCROW_${net.key.toUpperCase()} in web/.env.local.`
         : "Gasless mode isn't available right now. Use Standard mode.",
       503,
     );
   }
 
-  const { orderId, from, amount, validAfter, validBefore, signature } = body;
+  const { escrowId, from, amount, validAfter, validBefore, signature } = body;
   if (
-    !(typeof orderId === "string" && isHex(orderId) && orderId.length === 66) ||
+    !(typeof escrowId === "string" && isHex(escrowId) && escrowId.length === 66) ||
     !(typeof from === "string" && isAddress(from)) ||
     !isUint(amount) || !isUint(validAfter) || !isUint(validBefore) ||
     !(typeof signature === "string" && isHex(signature))
   ) {
-    return fail("Malformed payment request.");
+    return fail("Malformed funding request.");
   }
-  if (BigInt(amount) !== parseUnits(priceOf(orderId), TUSD8_DECIMALS)) return fail("The amount doesn't match this order's price.");
   const now = BigInt(Math.floor(Date.now() / 1000));
   if (BigInt(validBefore) > now + MAX_WINDOW_SECONDS) return fail("Signature window is too long (max 1 hour).");
-  if (limited(`payer:${from.toLowerCase()}`, PER_PAYER_PER_MINUTE)) return fail("Too many payments from this address. Wait a minute.", 429);
+  if (BigInt(validBefore) <= now) return fail("Signature window already expired.");
+  if (limited(`payer:${from.toLowerCase()}`, PER_PAYER_PER_MINUTE)) return fail("Too many fundings from this address. Wait a minute.", 429);
 
   let v: bigint | undefined, r: Hex, s: Hex, yParity: number | undefined;
   try {
@@ -173,13 +173,54 @@ export async function POST(req: Request) {
   const client = createPublicClient({ chain: net.chain, transport });
   const wallet = createWalletClient({ account, chain: net.chain, transport });
 
-  const flightKey = `${net.chain.id}:${orderId.toLowerCase()}`;
-  if (!claimInFlight(flightKey)) return fail("This order is already being submitted.", 409);
+  const flightKey = `${net.chain.id}:${escrowId.toLowerCase()}`;
+  if (!claimInFlight(flightKey)) return fail("This escrow is already being funded.", 409);
   try {
-    if (await client.readContract({ address: checkoutAddress, abi: checkoutAbi, functionName: "isPaid", args: [orderId] })) {
+    // The escrow must exist, still be Created, and belong to the signer, for the exact amount.
+    let escrow;
+    try {
+      escrow = await client.readContract({ address: escrowAddress, abi: escrowAbi, functionName: "escrowOf", args: [escrowId as Hex] });
+    } catch {
       inFlight.delete(flightKey);
-      return fail("This order is already paid. Start a new order.", 409);
+      return fail("No escrow with that id exists on this network.", 404);
     }
+    if (escrow.state !== 0) {
+      inFlight.delete(flightKey);
+      return fail("This escrow is no longer waiting to be funded.", 409);
+    }
+    if (escrow.client.toLowerCase() !== from.toLowerCase()) {
+      inFlight.delete(flightKey);
+      return fail("Only the client of this escrow can fund it.");
+    }
+    if (escrow.amount !== BigInt(amount)) {
+      inFlight.delete(flightKey);
+      return fail("The amount doesn't match this escrow.");
+    }
+
+    // The signature must be over this escrow's own authorization nonce, from the client.
+    // Recovering the signer here means a wrong nonce or a wrong signer is refused before
+    // any gas is spent; the contract would reject it too, but only after simulation.
+    const nonce = await client.readContract({ address: escrowAddress, abi: escrowAbi, functionName: "authorizationNonce", args: [escrowId as Hex] });
+    const token = await client.readContract({ address: escrowAddress, abi: escrowAbi, functionName: "token" });
+    const recovered = await recoverTypedDataAddress({
+      domain: tusd8Domain(net.chain.id, token),
+      types: receiveWithAuthorizationTypes,
+      primaryType: "ReceiveWithAuthorization",
+      message: {
+        from: from as Hex,
+        to: escrowAddress,
+        value: BigInt(amount),
+        validAfter: BigInt(validAfter),
+        validBefore: BigInt(validBefore),
+        nonce,
+      },
+      signature: signature as Hex,
+    });
+    if (recovered.toLowerCase() !== from.toLowerCase()) {
+      inFlight.delete(flightKey);
+      return fail("The signature doesn't match this escrow, amount or signer. Sign again.");
+    }
+
     if (overDailyLimit()) {
       inFlight.delete(flightKey);
       return fail("The relayer reached its daily limit. Use Standard mode.", 503);
@@ -187,10 +228,10 @@ export async function POST(req: Request) {
 
     const call = {
       account,
-      address: checkoutAddress,
-      abi: checkoutAbi,
-      functionName: "payWithAuthorization",
-      args: [orderId, from, BigInt(amount), BigInt(validAfter), BigInt(validBefore), vNum, r, s],
+      address: escrowAddress,
+      abi: escrowAbi,
+      functionName: "fundWithAuthorization",
+      args: [escrowId as Hex, from as Hex, BigInt(amount), BigInt(validAfter), BigInt(validBefore), vNum, r, s],
     } as const;
     await client.simulateContract(call);
     const hash = await wallet.writeContract({ ...call, type: "legacy" });
@@ -198,7 +239,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ hash });
   } catch (e) {
     inFlight.delete(flightKey);
-    // Out of gas here means the RELAYER is out of gas, not the buyer.
+    // Out of gas here means the RELAYER is out of gas, not the client.
     if (e instanceof BaseError && /insufficient funds/i.test(e.message)) {
       console.error("[relay] relayer is out of gas", account.address);
       return fail("The relayer is out of gas. Use Standard mode for now.", 503);

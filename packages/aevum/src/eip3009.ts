@@ -38,6 +38,31 @@ export function checkoutTypedData(chainId: number, token: Address, message: Chec
   };
 }
 
+export interface EscrowAuthorization {
+  from: Address;
+  /** Must be the Escrow contract. */
+  to: Address;
+  value: bigint;
+  validAfter: bigint;
+  validBefore: bigint;
+  /** Must be `Escrow.authorizationNonce(escrowId)`. */
+  nonce: Hex;
+}
+
+/**
+ * Typed data for the message a client signs to fund an escrow gaslessly
+ * (`Escrow.fundWithAuthorization`). Same EIP-3009 message as checkout; only the
+ * `to` (the Escrow contract) and the nonce differ.
+ */
+export function escrowTypedData(chainId: number, token: Address, message: EscrowAuthorization) {
+  return {
+    domain: tusd8Domain(chainId, token),
+    types: receiveWithAuthorizationTypes,
+    primaryType: "ReceiveWithAuthorization" as const,
+    message,
+  };
+}
+
 /** A signature window that is valid at once (validAfter = 0, so clock drift can't reject it) and lasts `seconds`. */
 export function authorizationWindow(seconds = 600, nowMs = Date.now()) {
   const now = BigInt(Math.floor(nowMs / 1000));

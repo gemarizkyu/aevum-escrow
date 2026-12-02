@@ -10,11 +10,12 @@ const DISCORD_URL = "https://discord.gg/bYPhjmrSfK";
 
 const sections = [
   { id: "challenge", label: "The challenge" },
+  { id: "what", label: "What AevumEscrow is" },
   { id: "quickstart", label: "Quickstart" },
   { id: "network", label: "Network details" },
   { id: "tokens", label: "Get test tokens" },
   { id: "deploy", label: "Deploy to Aevum" },
-  { id: "checkout", label: "How the checkout works" },
+  { id: "escrow", label: "How the escrow works" },
   { id: "differences", label: "Differences from Ethereum" },
   { id: "commands", label: "Commands" },
   { id: "submitting", label: "Submitting your project" },
@@ -36,10 +37,10 @@ export default function DocsPage() {
       <div className="page-head">
         <div>
           <p className="eyebrow">Docs</p>
-          <h1>Build on Aevum testnet</h1>
+          <h1>AevumEscrow — milestone escrow for freelance work</h1>
           <p className="lede">
-            Everything in this kit, on one page: run it locally, deploy to chain 44005, and the few places where Aevum behaves differently
-            from Ethereum.
+            Everything in this app, on one page: run it locally, deploy Escrow to chain 44005, and the few places where Aevum behaves
+            differently from Ethereum.
           </p>
         </div>
         <a className="btn secondary" href={repoUrl} target="_blank" rel="noreferrer">
@@ -50,7 +51,7 @@ export default function DocsPage() {
 
       <div className="notice warn">
         <strong>Judging counts activity on Aevum.</strong>
-        <span>Contracts, payments and transfers must happen on Aevum testnet. Settling only on another chain (for example x402 on Base) doesn&apos;t count.</span>
+        <span>Contracts, escrows and transfers must happen on Aevum testnet. Settling only on another chain (for example x402 on Base) doesn&apos;t count.</span>
       </div>
 
       <div className="docs">
@@ -85,27 +86,30 @@ export default function DocsPage() {
                 </tbody>
               </table>
             </div>
-            <h3>Tracks</h3>
-            <div className="table-wrap">
-              <table className="data docs-table wide">
-                <thead>
-                  <tr><th>Track</th><th>Where this kit helps</th></tr>
-                </thead>
-                <tbody>
-                  <tr><td><strong>Invoice Payments</strong></td><td>An order id is an invoice id. <code>Checkout.paymentOf(orderId)</code> tells you if it&apos;s paid; the <code>Paid</code> event is the receipt.</td></tr>
-                  <tr><td><strong>Payroll and Vesting</strong></td><td>Reuse the tUSD8 setup, the chunked event reader and the relayer. Streaming and schedules are yours to build.</td></tr>
-                  <tr><td><strong>Crowdfunding</strong></td><td>Pledges are payments to a campaign contract. Start from <code>Checkout.sol</code> and add goals, deadlines and refunds.</td></tr>
-                  <tr><td><strong>Confirmation of Payee</strong></td><td>Check who you&apos;re paying before you sign. QDay&apos;s ERC-8004 registry is still in internal testing and isn&apos;t open for this challenge, so keep the name-to-address mapping in your own contract.</td></tr>
-                  <tr><td><strong>Decentralized Payments</strong></td><td>Gasless checkout (EIP-3009 + relayer) works today. Account abstraction is on its way to this kit.</td></tr>
-                  <tr><td><strong>Digital Ownership</strong></td><td>Pay in tUSD8, then mint or transfer the asset in the same contract call.</td></tr>
-                  <tr><td><strong>Native AI Assistants</strong></td><td><code>examples/pay-gasless</code> shows a script that signs and pays without a browser, the starting point for an agent.</td></tr>
-                  <tr><td><strong>Other business payment tools</strong></td><td>Anything that moves tUSD8 on Aevum for a real business need.</td></tr>
-                </tbody>
-              </table>
-            </div>
             <p>
               Full rules: <a href={HACKATHON_URL} target="_blank" rel="noreferrer">the DoraHacks challenge page</a>. They win over anything on
               this page.
+            </p>
+          </section>
+
+          <section id="what">
+            <h2>What AevumEscrow is</h2>
+            <p>
+              A milestone escrow for freelance work, paid in <strong>tUSD8</strong>. A client creates an escrow for a freelancer — amount,
+              deadline and a short description — funds it, and then either releases the exact amount to the freelancer when the work is done,
+              or cancels for a refund. After the deadline, anyone can trigger the refund if the work never landed.
+            </p>
+            <p>The lifecycle, in one line each:</p>
+            <ul>
+              <li><strong>Created</strong> — the escrow exists, no funds have moved. The client can fund it or void it.</li>
+              <li><strong>Funded</strong> — the tUSD8 is locked in the contract. The client can release it or cancel for a refund.</li>
+              <li><strong>Released</strong> — the freelancer got exactly the escrowed amount. Finished.</li>
+              <li><strong>Refunded</strong> — the client got the money back, by cancelling or by a deadline refund claim.</li>
+              <li><strong>Cancelled</strong> — voided before funding. No funds ever moved.</li>
+            </ul>
+            <p>
+              Funding is either standard (<code>approve</code> + <code>fund</code>, two transactions, you pay gas) or gasless: the client
+              signs an EIP-3009 authorization once and a relayer submits <code>fundWithAuthorization</code>, so the client needs no tQDAY.
             </p>
           </section>
 
@@ -116,7 +120,7 @@ export default function DocsPage() {
             </p>
             <Code>{`
 git clone --recursive ${repoUrl}.git
-cd aevum-starter-kit
+cd aevum-escrow
 make install          # Solidity libs + JS packages
 make check            # build, Shanghai opcode check, unit tests, fork tests
 `}</Code>
@@ -125,13 +129,13 @@ make check            # build, Shanghai opcode check, unit tests, fork tests
 # terminal 1: local copy of Aevum testnet on 127.0.0.1:8555 (chain 440050)
 make fork
 
-# terminal 2: deploy Checkout and give yourself test money
-make deploy-fork                      # prints the Checkout address
-make deal TO=<your wallet address>    # 100 tUSD8 + 10 tQDAY, on the fork only
+# terminal 2: deploy Escrow and give yourself test money
+make deploy-escrow-fork              # prints the Escrow address
+make deal TO=<your wallet address>   # 100 tUSD8 + 10 tQDAY, on the fork only
 
 cp web/.env.example web/.env.local
 #   NEXT_PUBLIC_NETWORKS=fork,aevum
-#   NEXT_PUBLIC_CHECKOUT_FORK=<address from deploy-fork>
+#   NEXT_PUBLIC_ESCROW_FORK=<address from deploy-escrow-fork>
 #   RELAYER_PRIVATE_KEY=<an anvil test key>   (optional: enables gasless mode)
 make dev
 `}</Code>
@@ -144,13 +148,13 @@ make dev
               <h3>Why the fork has its own chain ID (440050)</h3>
               <p className="sub">
                 It copies Aevum&apos;s state (accounts, balances, tUSD8), but anything you sign there, such as an EIP-3009 authorization or a
-                permit, can&apos;t be replayed on the real testnet, and wallets never mix the two up. <code>make deploy-fork</code> also deploys
+                permit, can&apos;t be replayed on the real testnet, and wallets never mix the two up. <code>make deploy-escrow-fork</code> also deploys
                 from a random address nobody has the key to, so its contract addresses can&apos;t be claimed on the real testnet.
               </p>
             </div>
             <p>
               Any of anvil&apos;s default accounts works as a local relayer. Those keys are public, so the relayer refuses them on Aevum testnet: give it a fresh test wallet there. Want an empty
-              chain instead? <code>make anvil</code> + <code>make deploy-local</code> deploys a <code>MockUSD8</code> that anyone can mint with{" "}
+              chain instead? <code>make anvil</code> + <code>make deploy-escrow-local</code> deploys a <code>MockUSD8</code> that anyone can mint with{" "}
               <code>make mint</code>.
             </p>
           </section>
@@ -191,7 +195,7 @@ make dev
                 <strong>Local fork:</strong> <code>make deal TO=&lt;address&gt;</code> for unlimited test balances. Nothing leaves your machine.
               </li>
             </ul>
-            <p>1 tQDAY is plenty: deploying <code>Checkout</code> costs well under 0.01 tQDAY.</p>
+            <p>1 tQDAY is plenty: deploying <code>Escrow</code> costs well under 0.01 tQDAY.</p>
             <h3>Discord faucet</h3>
             <ol>
               <li>
@@ -223,17 +227,16 @@ make dev
 cast wallet import aevum-deployer --interactive   # paste the key of a TEST wallet
 cast wallet address --account aevum-deployer      # fund this address from the faucet
 
-make deploy-aevum ACCOUNT=aevum-deployer          # MERCHANT defaults to the deployer
-MERCHANT=0x... make deploy-aevum ACCOUNT=aevum-deployer
+make deploy-escrow-aevum ACCOUNT=aevum-deployer  # deploys Escrow against the real tUSD8
 `}</Code>
             <p>
-              Then set <code>NEXT_PUBLIC_CHECKOUT_AEVUM</code> in <code>web/.env.local</code> and add <code>aevum</code> to{" "}
+              Then set <code>NEXT_PUBLIC_ESCROW_AEVUM</code> in <code>web/.env.local</code> and add <code>aevum</code> to{" "}
               <code>NEXT_PUBLIC_NETWORKS</code>.
             </p>
             <p>
               <strong>Putting the app online:</strong> set <code>NEXT_PUBLIC_NETWORKS=aevum</code> only. With <code>fork</code> or{" "}
               <code>local</code> listed, visitors get a &quot;Local fork&quot; option that points at their own 127.0.0.1. Give the relayer its own
-              wallet with a little tQDAY, and read the relayer notes in <a href="#checkout">How the checkout works</a>.
+              wallet with a little tQDAY, and read the relayer notes in <a href="#escrow">How the escrow works</a>.
             </p>
             <div className="notice bad">
               <strong>Use a wallet made only for testing.</strong>
@@ -245,76 +248,84 @@ MERCHANT=0x... make deploy-aevum ACCOUNT=aevum-deployer
             </p>
           </section>
 
-          <section id="checkout">
-            <h2>How the checkout works</h2>
+          <section id="escrow">
+            <h2>How the escrow works</h2>
             <p>
-              <code>Checkout</code> takes one token and one merchant address. Each <code>orderId</code> (any <code>bytes32</code>) can be paid
-              once. The money goes straight to the merchant, and the <code>Paid(orderId, payer, amount)</code> event is the receipt.
+              <code>Escrow</code> takes one token (tUSD8, or MockUSD8 locally) in its constructor. Each <code>escrowId</code> (any{" "}
+              <code>bytes32</code>, generated randomly by the app) is one job: a client, a freelancer, an amount, a deadline and a
+              description. The money is locked in the contract while funded, and exactly the escrowed amount moves on release or refund — no
+              fees, no partial payouts.
             </p>
             <div className="grid-2">
               <div className="card">
-                <h3>Standard</h3>
-                <p className="sub">Two transactions. The buyer pays gas.</p>
+                <h3>Standard funding</h3>
+                <p className="sub">Two transactions. The client pays gas.</p>
                 <Code>{`
-buyer → approve(Checkout, amount) → tUSD8
-buyer → pay(orderId, amount)      → Checkout
-        Checkout → transferFrom   → merchant
+client → approve(Escrow, amount) → tUSD8
+client → fund(escrowId)          → Escrow
+         Escrow pulls the tokens with transferFrom
 `}</Code>
               </div>
               <div className="card">
-                <h3>Gasless</h3>
-                <p className="sub">One signature. The buyer needs no tQDAY.</p>
+                <h3>Gasless funding</h3>
+                <p className="sub">One signature. The client needs no tQDAY.</p>
                 <Code>{`
-buyer   signs ReceiveWithAuthorization (off-chain)
-relayer → payWithAuthorization(...) → Checkout
-          Checkout → receiveWithAuthorization
-          tUSD8 → Checkout → merchant
+client  signs ReceiveWithAuthorization (off-chain)
+relayer → fundWithAuthorization(...) → Escrow
+          Escrow → receiveWithAuthorization
+          tUSD8 → Escrow (locked until release/refund)
 `}</Code>
               </div>
             </div>
             <p>Design choices worth keeping:</p>
             <ul>
               <li>
-                The signed <code>nonce</code> must equal <code>Checkout.authorizationNonce(orderId)</code>. That binds the signature to one order, so
-                a relayer can&apos;t reuse it to mark a different order as paid.
+                The signed <code>nonce</code> must equal <code>Escrow.authorizationNonce(escrowId)</code> —{" "}
+                <code>keccak256(abi.encode(address(this), escrowId))</code>. That binds the signature to one escrow, so a relayer can&apos;t
+                reuse it to fund a different escrow. The relayer also recovers the signer from the signature and checks it is the escrow&apos;s
+                client before sending anything.
               </li>
               <li>
-                <code>receiveWithAuthorization</code> (not <code>transferWithAuthorization</code>) means only the Checkout can pull the funds, so
+                <code>receiveWithAuthorization</code> (not <code>transferWithAuthorization</code>) means only the Escrow can pull the funds, so
                 nobody can front-run the signature into a plain transfer.
               </li>
               <li>
-                The contract doesn&apos;t know prices. Your app decides what an order costs (<code>priceOf</code> in{" "}
-                <code>web/src/lib/order.ts</code>) and checks <code>paymentOf(orderId)</code> <strong>and its amount</strong> before delivering.
+                Only the client can release or cancel. After the deadline, <code>claimRefund</code> is open to anyone — that&apos;s deliberate,
+                so a stuck escrow doesn&apos;t need the client to come back.
+              </li>
+              <li>
+                Every state change emits an event (<code>EscrowCreated</code>, <code>Funded</code>, <code>Released</code>,{" "}
+                <code>Refunded</code>, <code>EscrowCancelled</code>). The receipt and activity pages read only those events and{" "}
+                <code>escrowOf</code> — nothing else is trusted.
               </li>
             </ul>
             <p>
               The relayer (<code>web/src/app/api/relay/route.ts</code>) pays gas for anyone who calls it, so it has rails. Keep them:
             </p>
             <ul>
-              <li>Only <code>payWithAuthorization</code> on your Checkout, nothing else.</li>
-              <li>Only the price your app set for that order. Otherwise anyone could burn your gas with 0.000001 tUSD8 payments.</li>
-              <li>Skips orders already paid or already being submitted, and simulates before sending.</li>
-              <li>Refuses anvil&apos;s public keys on a real network, caps the signature window at 1 hour, rate-limits per IP and per payer, and stops at a daily cap.</li>
+              <li>Only <code>fundWithAuthorization</code> on your Escrow, nothing else.</li>
+              <li>Only the escrow&apos;s exact amount, only from its client, only with that escrow&apos;s nonce.</li>
+              <li>Skips escrows that aren&apos;t Created or are already being submitted, and simulates before sending.</li>
+              <li>Refuses anvil&apos;s public keys on a real network, caps the signature window at 1 hour, rate-limits per IP and per client, and stops at a daily cap.</li>
               <li>
                 <strong>The limits live in memory.</strong> Fine for <code>next start</code> on one server; on serverless hosts move them to a shared
                 store (Redis, your database). Set <code>TRUSTED_IP_HEADER</code> to your host&apos;s client-IP header.
               </li>
             </ul>
             <div className="notice warn">
-              <strong>Anyone can pay any order, with any amount.</strong>
+              <strong>Anyone can create an escrow naming any freelancer.</strong>
               <span>
-                <code>pay(orderId, 1)</code> marks an order as paid for 0.000001 tUSD8 and can front-run the real buyer. Never ship on{" "}
-                <code>isPaid</code> alone: compare the amount. For production, key payments by <code>keccak256(payer, orderId)</code> or have the
-                merchant sign each quote, and use unguessable order ids.
+                Creating is free and permissionless; only funding moves money, and only the client&apos;s own tokens. Never treat an unfunded
+                escrow as a promise of payment — check <code>escrowOf</code> and its state before you start work.
               </span>
             </div>
             <p>Code to read, in order:</p>
             <ol>
-              <li><code>contracts/src/Checkout.sol</code></li>
-              <li><code>contracts/test/Checkout.t.sol</code>: every rule above as a test</li>
-              <li><code>contracts/test/fork/AevumFork.t.sol</code>: the same flows against the real tUSD8</li>
-              <li><code>examples/src/pay-gasless.ts</code>: sign and relay in about 40 lines</li>
-              <li><code>web/src/app/checkout/page.tsx</code>: both modes in the UI</li>
+              <li><code>contracts/src/Escrow.sol</code></li>
+              <li><code>contracts/test/Escrow.t.sol</code>: every rule above as a test</li>
+              <li><code>web/src/app/escrow/new/page.tsx</code>: the create form</li>
+              <li><code>web/src/app/escrow/[escrowId]/page.tsx</code>: fund, release, cancel and claim-refund in the UI</li>
+              <li><code>web/src/app/api/relay/route.ts</code>: the gasless relayer</li>
             </ol>
           </section>
 
@@ -371,20 +382,12 @@ make test-fork      Tests against the real tUSD8 on a local fork of Aevum
 make check          Everything CI runs
 make anvil          Empty local chain (31337) with Aevum's EVM rules
 make fork           Local copy of Aevum testnet on 127.0.0.1:8555 (chain 440050)
-make deploy-local   Deploy MockUSD8 + Checkout to \`make anvil\`
-make deploy-fork    Deploy Checkout (real tUSD8) to \`make fork\`
-make deploy-aevum   Deploy Checkout to Aevum testnet (ACCOUNT=<keystore>)
+make deploy-escrow-local   Deploy MockUSD8 + Escrow to \`make anvil\`
+make deploy-escrow-fork    Deploy Escrow (real tUSD8) to \`make fork\`
+make deploy-escrow-aevum   Deploy Escrow to Aevum testnet (ACCOUNT=<keystore>)
 make mint           \`make anvil\` only: mint MockUSD8 (TO=, CHECKOUT=, AMOUNT=)
 make deal           \`make fork\` only: give TO tUSD8 and tQDAY
 make dev            Start the web app
-`}</Code>
-            <p>
-              Examples (copy <code>examples/.env.example</code> to <code>examples/.env</code> first):
-            </p>
-            <Code>{`
-pnpm example check-setup      # chain, block, gas price and balances of ADDRESS
-pnpm example pay-gasless      # BUYER_KEY signs, RELAYER_KEY submits
-pnpm example read-payments    # every Paid event, 1,000 blocks at a time
 `}</Code>
           </section>
 
@@ -410,7 +413,7 @@ pnpm example read-payments    # every Paid event, 1,000 blocks at a time
               <li>The repo is public and opens in a logged-out browser.</li>
               <li>No private keys, <code>.env</code> files or API keys in the repo or its commit history.</li>
               <li>A stranger can run the project from your README.</li>
-              <li>Contracts and payments are on Aevum testnet, not another network.</li>
+              <li>Contracts and escrows are on Aevum testnet, not another network.</li>
               <li>The demo link works without logging in.</li>
               <li>Every team member is listed and registered.</li>
               <li>The repo has an open-source license, and every template or snippet you reused is credited.</li>
@@ -418,12 +421,12 @@ pnpm example read-payments    # every Paid event, 1,000 blocks at a time
             <h3 id="licenses">Licenses and credit</h3>
             <p>
               The organizers confirmed that boilerplate, scaffolding and templates are allowed, as long as their license permits the use.
-              This kit is MIT licensed, so you can build on it.
+              This app is built on the Aevum Starter Kit, MIT licensed.
             </p>
             <ul>
               <li>Put a permissive open-source license on your repo, usually MIT or Apache 2.0.</li>
               <li>
-                If you start from this kit, keep its <code>LICENSE</code> file (or its copyright notice) and say so in your README, for example:
+                If you start from the kit, keep its <code>LICENSE</code> file (or its copyright notice) and say so in your README, for example:
                 &quot;Based on Aevum Starter Kit (MIT, PQA Labs)&quot;.
               </li>
               <li>Keep the original copyright and license headers in any file you copy from another project.</li>
@@ -460,10 +463,10 @@ pnpm example read-payments    # every Paid event, 1,000 blocks at a time
           <section id="faq">
             <h2>FAQ</h2>
             <dl className="faq">
-              <dt>Do I have to use Checkout?</dt>
+              <dt>Do I have to use the escrow as-is?</dt>
               <dd>No. It&apos;s an example. Keep the parts you need (<code>packages/aevum</code>, the chunked log reader, the setup checker) and replace the rest.</dd>
               <dt>Can I use account abstraction?</dt>
-              <dd>It isn&apos;t required for this challenge, and there&apos;s no officially supported bundler or paymaster. A normal wallet plus tUSD8 payments is enough. To spare users gas, use the gasless checkout in this kit (EIP-3009 with a relayer). For budgets, limits, expiry and revoke, write them into your own contract. You can deploy your own ERC-4337 setup if you want to, but the team won&apos;t support or debug it.</dd>
+              <dd>It isn&apos;t required for this challenge, and there&apos;s no officially supported bundler or paymaster. A normal wallet plus tUSD8 payments is enough. To spare users gas, use the gasless funding in this app (EIP-3009 with a relayer). For budgets, limits, expiry and revoke, write them into your own contract. You can deploy your own ERC-4337 setup if you want to, but the team won&apos;t support or debug it.</dd>
               <dt>Can I use Hardhat?</dt>
               <dd>Yes. Set <code>evmVersion: &quot;shanghai&quot;</code> in the Solidity settings, and <code>hardfork: &quot;shanghai&quot;</code> for the Hardhat network.</dd>
               <dt>My transaction fails with invalid opcode.</dt>
@@ -471,9 +474,9 @@ pnpm example read-payments    # every Paid event, 1,000 blocks at a time
               <dt>eth_getLogs errors on a big range.</dt>
               <dd>Split it into 1,000-block chunks with <code>getLogsChunked</code>.</dd>
               <dt>Can I deploy to Sepolia or another testnet?</dt>
-              <dd>Not for the challenge. Contracts and payments must be on Aevum testnet (<code>44005</code>).</dd>
+              <dd>Not for the challenge. Contracts and escrows must be on Aevum testnet (<code>44005</code>).</dd>
               <dt>Can I pay gas in tUSD8?</dt>
-              <dd>Not out of the box: there&apos;s no public paymaster that takes tUSD8 yet. Gasless checkout (a relayer pays the tQDAY) is the way to spare users gas today.</dd>
+              <dd>Not out of the box: there&apos;s no public paymaster that takes tUSD8 yet. Gasless funding (a relayer pays the tQDAY) is the way to spare users gas today.</dd>
               <dt>Which explorer?</dt>
               <dd><a href={links.explorer} target="_blank" rel="noreferrer">{links.explorer.replace("https://", "")}</a>. explorer.qday.io is mainnet.</dd>
               <dt>Where do I ask for help?</dt>

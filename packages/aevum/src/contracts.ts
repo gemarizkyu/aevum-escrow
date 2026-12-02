@@ -40,3 +40,32 @@ export const checkoutAbi = parseAbi([
   "error ZeroAmount()",
   "error ZeroAddress()",
 ]);
+
+/** ABI of contracts/src/Escrow.sol. */
+export const escrowAbi = parseAbi([
+  "function token() view returns (address)",
+  "function createEscrow(bytes32 escrowId, address freelancer, uint256 amount, uint64 deadline, string description)",
+  "function fund(bytes32 escrowId)",
+  "function fundWithAuthorization(bytes32 escrowId, address from, uint256 amount, uint256 validAfter, uint256 validBefore, uint8 v, bytes32 r, bytes32 s)",
+  "function approveAndRelease(bytes32 escrowId)",
+  "function cancel(bytes32 escrowId)",
+  "function claimRefund(bytes32 escrowId)",
+  "function cancelUnfunded(bytes32 escrowId)",
+  "function authorizationNonce(bytes32 escrowId) view returns (bytes32)",
+  "function escrowOf(bytes32 escrowId) view returns ((address client, address freelancer, uint256 amount, uint64 deadline, uint64 createdAt, uint8 state, string description))",
+  "event EscrowCreated(bytes32 indexed escrowId, address indexed client, address indexed freelancer, uint256 amount, uint64 deadline)",
+  "event Funded(bytes32 indexed escrowId, address indexed client, uint256 amount)",
+  "event Released(bytes32 indexed escrowId, address indexed freelancer, uint256 amount)",
+  "event Refunded(bytes32 indexed escrowId, address indexed client, uint256 amount)",
+  "event EscrowCancelled(bytes32 indexed escrowId)",
+  "error ZeroAmount()",
+  "error ZeroAddress()",
+  "error EscrowExists(bytes32 escrowId)",
+  "error UnknownEscrow(bytes32 escrowId)",
+  "error NotClient()",
+  "error WrongState(bytes32 escrowId, uint8 state)",
+  "error DeadlineNotPassed(bytes32 escrowId, uint64 deadline)",
+  "error AmountMismatch(bytes32 escrowId, uint256 expected, uint256 actual)",
+  "error FreelancerIsClient()",
+  "error InvalidDeadline()",
+]);

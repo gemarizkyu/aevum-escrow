@@ -13,10 +13,18 @@ export function explain(error: unknown): string {
       const name = revert.data?.errorName;
       if (name === "AlreadyPaid") return "This order is already paid. Start a new order.";
       if (name === "ZeroAmount") return "The amount must be more than zero.";
+      if (name === "UnknownEscrow") return "No escrow with that id exists on this network.";
+      if (name === "EscrowExists") return "An escrow with this id already exists. Start a new one.";
+      if (name === "NotClient") return "Only the client of this escrow can do that.";
+      if (name === "WrongState") return "This escrow isn't in the right state for that action. Refresh the page.";
+      if (name === "DeadlineNotPassed") return "The deadline hasn't passed yet, so the refund can't be claimed.";
+      if (name === "AmountMismatch") return "The amount doesn't match this escrow. Sign again.";
+      if (name === "FreelancerIsClient") return "The freelancer can't be your own address.";
+      if (name === "InvalidDeadline") return "The deadline must be in the future.";
       const reason = revert.reason ?? "";
-      if (/invalid signature/i.test(reason)) return "The signature doesn't match this order or amount. Sign again.";
+      if (/invalid signature/i.test(reason)) return "The signature doesn't match this escrow or amount. Sign again.";
       if (/expired/i.test(reason)) return "Your signature expired before it was submitted. Nothing was charged. Sign again.";
-      if (/exceeds balance|insufficient/i.test(reason)) return "Not enough tUSD8 in your wallet for this order.";
+      if (/exceeds balance|insufficient/i.test(reason)) return "Not enough tUSD8 in your wallet for this escrow.";
       if (/allowance/i.test(reason)) return "The approval is lower than the order total. Approve again.";
       if (reason) return reason;
     }
