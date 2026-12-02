@@ -10,7 +10,7 @@ never comes, the client can cancel for a refund — and after the deadline
 anyone can trigger the refund. No middleman, no dispute chat, just the
 contract.
 
-- Live demo: _pending testnet deployment_ (see below)
+- Live demo: contract deployed on Aevum testnet — Escrow `0x0b443DF8E5A741865e310e4b3eFAcdA7c1c71070` ([explorer](https://explorer-test.qday.info/address/0x0b443DF8E5A741865e310e4b3eFAcdA7c1c71070)); web app deployment to Vercel pending (needs a Vercel login)
 - Repo: https://github.com/gemarizkyu/aevum-escrow
 - Hackathon: https://dorahacks.io/hackathon/qday/detail
 - Chain: QDay Aevum testnet, chain ID `44005`, RPC `https://rpc-test.qday.info`
@@ -79,23 +79,38 @@ with a signature that recovers to the escrow's client. See
 
 ## Deployment status
 
-### Aevum testnet (44005) — PENDING
+### Aevum testnet (44005) — LIVE
 
-Deployment is blocked on testnet funds: the deployer wallet
-(`0xC3D20473AD5F4A0231E736B5DD297948881E5Fd0`, fresh testnet-only wallet)
-holds 0 tQDAY. The web faucet requires the recipient to hold ~0.0001 ETH /
-1 USDT / 1 USDC on Ethereum mainnet (checked server-side), which a fresh
-test wallet does not. The remaining path is the **Discord faucet**
-(QDay Discord, `/faucet <address>`: 1 tQDAY + 5 tUSD8). Once funded:
-
-```bash
-make deploy-escrow-aevum ACCOUNT=<keystore>   # or --private-key for the test deployer
-```
-
-Then set `NEXT_PUBLIC_ESCROW_AEVUM` in `web/.env.local` (and on Vercel)
-and update the addresses below. The explorer's verifier is not working yet,
+Deployed 2 Dec 2026 from the fresh testnet-only deployer wallet
+`0xC3D20473AD5F4A0231E736B5DD297948881E5Fd0` (funded by the QDay Discord
+faucet: 1 tQDAY + 5 tUSD8). The explorer's verifier is not working yet,
 so this README links the exact deployed commit instead (see
 [Submitting](#submitting)).
+
+| | |
+|---|---|
+| Escrow | [`0x0b443DF8E5A741865e310e4b3eFAcdA7c1c71070`](https://explorer-test.qday.info/address/0x0b443DF8E5A741865e310e4b3eFAcdA7c1c71070) |
+| tUSD8 | [`0x456569838f1d43009A91ebA4263147Afd7233483`](https://explorer-test.qday.info/address/0x456569838f1d43009A91ebA4263147Afd7233483) |
+| Deploy tx | [`0x0f6fabfdde572ca28ee5c23a4db6e37333ebeb16dc7935c988a3d9eb83a7891d`](https://explorer-test.qday.info/tx/0x0f6fabfdde572ca28ee5c23a4db6e37333ebeb16dc7935c988a3d9eb83a7891d) (block 4657191, 1,146,909 gas) |
+| Deployed commit | `2598c6c` (HEAD at deploy time; see below for the commit that adds this section) |
+
+End-to-end run on the real testnet (2 Dec 2026, 1 tUSD8 escrow,
+client = deployer, freelancer = relayer wallet
+`0x1044578eC6c1faED11E66FfF0A395996bcb53c0D`), verified on-chain:
+`escrowOf` returns state `Released`, freelancer tUSD8 balance 1 tUSD8,
+deployer tUSD8 balance 4 tUSD8.
+
+| Flow | Tx hash (testnet) |
+|---|---|
+| Fund relayer with 0.05 tQDAY (gas for gasless demo) | [`0xdf64ad20022e45288144f7b3d540ba576f21c72cdf27d5e153c568a58055a9ef`](https://explorer-test.qday.info/tx/0xdf64ad20022e45288144f7b3d540ba576f21c72cdf27d5e153c568a58055a9ef) |
+| `createEscrow` (id `0x28339d4e…ee4e535`, 1 tUSD8, deadline +7d, "Demo: logo design milestone") | [`0x0282bed146ae319c684f6e6fdc7d7224321c196c4c21046ba68c164e116e54b9`](https://explorer-test.qday.info/tx/0x0282bed146ae319c684f6e6fdc7d7224321c196c4c21046ba68c164e116e54b9) |
+| `approve` tUSD8 to Escrow | [`0x4eeac03aa4ef9189f3644a202060ec11f681f1121abadb441f90f409763b043c`](https://explorer-test.qday.info/tx/0x4eeac03aa4ef9189f3644a202060ec11f681f1121abadb441f90f409763b043c) |
+| `fund` | [`0xded9319b47690df1a915e613252af15ca2264d1f7ca57df61f5f3812182026ec`](https://explorer-test.qday.info/tx/0xded9319b47690df1a915e613252af15ca2264d1f7ca57df61f5f3812182026ec) |
+| `approveAndRelease` (block 4653409, status success, 2 logs) | [`0xb215764559284115e09d68ba6ba57c5a5501347826cae908cc964bd691820af8`](https://explorer-test.qday.info/tx/0xb215764559284115e09d68ba6ba57c5a5501347826cae908cc964bd691820af8) |
+
+Balances after the run: deployer 0.948480022 tQDAY + 4 tUSD8; relayer
+0.05 tQDAY + 1 tUSD8. Fork tests against the real tUSD8 also pass
+(`make test-fork`: 6/6, `AevumForkTest` 3/3 + `EscrowForkTest` 3/3).
 
 ### Local demo (anvil, chain 31337) — VERIFIED
 
@@ -149,11 +164,13 @@ faucet at https://faucet.qday.info, deploy with
 For the DoraHacks submission page:
 
 - Public repo: https://github.com/gemarizkyu/aevum-escrow
-- Contract addresses on Aevum testnet (44005) + explorer links: _TBD after
-  the funded deploy (see above)_ — plus the exact deployed commit in this
-  repo.
-- Demo transaction hashes: the local run above; testnet hashes to be added
-  after deployment.
+- Contract addresses on Aevum testnet (44005) + explorer links: Escrow
+  `0x0b443DF8E5A741865e310e4b3eFAcdA7c1c71070`
+  (https://explorer-test.qday.info/address/0x0b443DF8E5A741865e310e4b3eFAcdA7c1c71070),
+  deployed in commit `2598c6c`; this README update is the commit right
+  after it.
+- Demo transaction hashes: the testnet end-to-end run above (create, fund,
+  release — all verified on-chain), plus the local anvil run below.
 - Live deployment: _TBD — Vercel deploy needs a Vercel login (see below)_.
 
 Deploy the web app to Vercel: import the repo, set **Root Directory** to
